@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lung Cancer Detection — AI Diagnostic System</title>
+    <meta name="description" content="Deep learning system for classifying chest CT scans using ResNet50, EfficientNet-B0 with Grad-CAM and LIME explainability.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫁</text></svg>">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- ═══════════════════════════════════════════ -->
+    <!--  Navigation Bar                             -->
+    <!-- ═══════════════════════════════════════════ -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-brand">
+            <span class="nav-icon">🫁</span>
+            <span class="nav-title">LungAI</span>
+            <span class="nav-version">v2.0</span>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="predict" id="tab-predict">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                Predict
+            </button>
+            <button class="nav-tab" data-tab="explain" id="tab-explain">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                Explain
+            </button>
+            <button class="nav-tab" data-tab="dashboard" id="tab-dashboard">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                Dashboard
+            </button>
+        </div>
+        <div class="nav-status" id="api-status">
+            <span class="status-dot"></span>
+            <span class="status-text">Connecting…</span>
+        </div>
+    </nav>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!--  Main Content                               -->
+    <!-- ═══════════════════════════════════════════ -->
+    <main class="main-content">
+
+        <!-- ── PREDICT TAB ─────────────────────── -->
+        <section class="tab-content active" id="content-predict">
+            <div class="section-header">
+                <h1>CT Scan Classification</h1>
+                <p>Upload a chest CT image for AI-powered lung cancer classification</p>
+            </div>
+
+            <div class="predict-grid">
+                <!-- Upload Area -->
+                <div class="card glass-card upload-card">
+                    <div class="card-header">
+                        <h2>Upload Image</h2>
+                        <select id="model-select" class="model-select">
+                            <option value="ResNet50">ResNet50</option>
+                            <option value="EfficientNet-B0">EfficientNet-B0</option>
+                        </select>
+                    </div>
+                    <div class="upload-zone" id="upload-zone">
+                        <input type="file" id="file-input" accept="image/png,image/jpeg,image/jpg" hidden>
+                        <div class="upload-placeholder" id="upload-placeholder">
+                            <div class="upload-icon">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <p class="upload-text">Drag & drop a CT scan image</p>
+                            <p class="upload-subtext">or click to browse · PNG, JPG</p>
+                        </div>
+                        <img id="preview-image" class="preview-image hidden" alt="Uploaded CT scan">
+                    </div>
+                    <button class="btn btn-primary" id="predict-btn" disabled>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        Analyze
+                    </button>
+                </div>
+
+                <!-- Results Area -->
+                <div class="card glass-card results-card">
+                    <div class="card-header">
+                        <h2>Results</h2>
+                        <span class="inference-time" id="inference-time"></span>
+                    </div>
+                    <div class="results-placeholder" id="results-placeholder">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                        </svg>
+                        <p>Upload an image to see results</p>
+                    </div>
+                    <div class="results-content hidden" id="results-content">
+                        <div class="prediction-banner" id="prediction-banner">
+                            <span class="prediction-label" id="prediction-label"></span>
+                            <span class="prediction-confidence" id="prediction-confidence"></span>
+                        </div>
+                        <div class="probability-bars" id="probability-bars"></div>
+                    </div>
+                </div>
+
+                <!-- Action Plan & Remedies Area -->
+                <div class="card glass-card action-plan-card hidden full-width" id="action-plan-card">
+                    <div class="card-header">
+                        <h2>Action Plan & Recommendations</h2>
+                        <span class="xai-badge superpixel" id="action-plan-badge">Guidance</span>
+                    </div>
+                    <div class="action-grid">
+                        <div class="roadmap-section">
+                            <h3>Roadmap to Consultation</h3>
+                            <ul class="roadmap-list" id="roadmap-list">
+                                <!-- Populated dynamically -->
+                            </ul>
+                        </div>
+                        <div class="remedies-section">
+                            <h3>Pre-consultation Guidelines</h3>
+                            <div class="remedies-content" id="remedies-content">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── EXPLAIN TAB ─────────────────────── -->
+        <section class="tab-content" id="content-explain">
+            <div class="section-header">
+                <h1>Explainability (XAI)</h1>
+                <p>Understand what the model sees — Grad-CAM heatmaps & LIME superpixel explanations</p>
+            </div>
+
+            <div class="explain-grid">
+                <!-- Upload for explanation -->
+                <div class="card glass-card explain-upload-card">
+                    <div class="card-header">
+                        <h2>Image & Model</h2>
+                    </div>
+                    <div class="upload-zone small" id="explain-upload-zone">
+                        <input type="file" id="explain-file-input" accept="image/png,image/jpeg,image/jpg" hidden>
+                        <div class="upload-placeholder" id="explain-upload-placeholder">
+                            <div class="upload-icon small">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <p class="upload-text">Drop CT image here</p>
+                        </div>
+                        <img id="explain-preview" class="preview-image hidden" alt="CT scan for explanation">
+                    </div>
+                    <select id="explain-model-select" class="model-select">
+                        <option value="ResNet50">ResNet50</option>
+                        <option value="EfficientNet-B0">EfficientNet-B0</option>
+                    </select>
+                    <div class="explain-buttons">
+                        <button class="btn btn-accent" id="gradcam-btn" disabled>
+                            🔥 Grad-CAM
+                        </button>
+                        <button class="btn btn-accent" id="lime-btn" disabled>
+                            🧩 LIME
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grad-CAM Result -->
+                <div class="card glass-card xai-result-card">
+                    <div class="card-header">
+                        <h2>Grad-CAM</h2>
+                        <span class="xai-badge gradient">Gradient-based</span>
+                    </div>
+                    <div class="xai-placeholder" id="gradcam-placeholder">
+                        <p>Highlights regions with strongest activations</p>
+                    </div>
+                    <div class="xai-result hidden" id="gradcam-result">
+                        <img id="gradcam-image" alt="Grad-CAM heatmap overlay">
+                        <div class="xai-legend">
+                            <span class="legend-cool">Low</span>
+                            <div class="legend-bar gradcam-bar"></div>
+                            <span class="legend-hot">High</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIME Result -->
+                <div class="card glass-card xai-result-card">
+                    <div class="card-header">
+                        <h2>LIME</h2>
+                        <span class="xai-badge superpixel">Superpixel-based</span>
+                    </div>
+                    <div class="xai-placeholder" id="lime-placeholder">
+                        <p>Shows which superpixels drive the prediction</p>
+                    </div>
+                    <div class="xai-result hidden" id="lime-result">
+                        <img id="lime-image" alt="LIME explanation overlay">
+                        <div class="xai-legend">
+                            <span class="legend-neg">Negative</span>
+                            <div class="legend-bar lime-bar"></div>
+                            <span class="legend-pos">Positive</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── DASHBOARD TAB ───────────────────── -->
+        <section class="tab-content" id="content-dashboard">
+            <div class="section-header">
+                <h1>Training Dashboard</h1>
+                <p>View training metrics and MLflow experiment runs</p>
+            </div>
+
+            <div class="dashboard-grid">
+                <!-- Model Comparison -->
+                <div class="card glass-card full-width">
+                    <div class="card-header">
+                        <h2>Model Comparison</h2>
+                        <button class="btn btn-small" id="refresh-metrics-btn">↻ Refresh</button>
+                    </div>
+                    <div class="table-wrapper" id="metrics-table-wrapper">
+                        <p class="placeholder-text">Loading metrics…</p>
+                    </div>
+                </div>
+
+                <!-- MLflow Runs -->
+                <div class="card glass-card full-width">
+                    <div class="card-header">
+                        <h2>MLflow Experiment Runs</h2>
+                        <button class="btn btn-small" id="refresh-mlflow-btn">↻ Refresh</button>
+                    </div>
+                    <div class="table-wrapper" id="mlflow-table-wrapper">
+                        <p class="placeholder-text">Loading MLflow data…</p>
+                    </div>
+                </div>
+
+                <!-- System Info -->
+                <div class="card glass-card">
+                    <div class="card-header"><h2>System Info</h2></div>
+                    <div class="system-info" id="system-info">
+                        <div class="info-row">
+                            <span class="info-label">Status</span>
+                            <span class="info-value" id="sys-status">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Device</span>
+                            <span class="info-value" id="sys-device">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Models Loaded</span>
+                            <span class="info-value" id="sys-models">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Available Models -->
+                <div class="card glass-card">
+                    <div class="card-header"><h2>Available Models</h2></div>
+                    <div id="model-cards-container" class="model-cards-container">
+                        <p class="placeholder-text">Loading…</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ── Loading Overlay ───────────────────── -->
+    <div class="loading-overlay hidden" id="loading-overlay">
+        <div class="loader">
+            <div class="loader-ring"></div>
+            <p class="loader-text" id="loader-text">Analyzing…</p>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
